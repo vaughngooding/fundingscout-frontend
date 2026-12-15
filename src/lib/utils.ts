@@ -64,6 +64,8 @@ export function fundingTypeBadgeColor(type: string): string {
     'series-c': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
     'series-d': 'bg-orange-500/20 text-orange-300 border-orange-500/30',
     'series-e': 'bg-red-500/20 text-red-300 border-red-500/30',
+    'series-f': 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+    growth: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/30',
   }
   return colors[type.toLowerCase()] || 'bg-gray-500/20 text-gray-300 border-gray-500/30'
 }

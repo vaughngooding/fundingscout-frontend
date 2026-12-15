@@ -3,6 +3,12 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { formatFundingType } from '@/lib/utils'
+import {
+  FUNDING_TYPES,
+  ANY_FUNDING_TYPE,
+  toggleFundingTypeSelection,
+} from '@/lib/funding-types'
 
 const ROLES = [
   { value: 'SDR', label: 'SDR', desc: 'Sales Development Representative' },
@@ -27,19 +33,6 @@ const COUNTRIES = [
   { value: 'BR', label: 'Brazil' },
   { value: 'WW', label: 'Worldwide' },
 ]
-
-const FUNDING_TYPES = [
-  'pre-seed',
-  'seed',
-  'series-a',
-  'series-b',
-  'series-c',
-  'series-d',
-]
-
-function formatFundingType(type: string): string {
-  return type.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-}
 
 function formatAmountLabel(value: number): string {
   if (value >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(1)}B`
@@ -108,6 +101,10 @@ function OnboardingPageInner() {
   // Ceiling (500M) means "$500M+" — saved as null (no cap).
   const [maxAmount, setMaxAmount] = useState(500_000_000)
   const [fundingTypes, setFundingTypes] = useState<string[]>([])
+  // "Any" is stored as an empty funding_types array (the DB matcher treats
+  // '{}' as every type). Step 3 can't tell "chose Any" from "hasn't chosen
+  // yet" by looking at the array alone, so track the explicit choice here.
+  const [anyFundingType, setAnyFundingType] = useState(false)
 
   // Step 4: Plan selection.
   // Note: there is NO free option. Every path leads to Stripe Checkout —
@@ -175,9 +172,8 @@ function OnboardingPageInner() {
   }
 
   function toggleFundingType(type: string) {
-    setFundingTypes((prev) =>
-      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
-    )
+    setAnyFundingType(type === ANY_FUNDING_TYPE)
+    setFundingTypes((prev) => toggleFundingTypeSelection(prev, type))
   }
 
   function canProceed(): boolean {
@@ -187,7 +183,7 @@ function OnboardingPageInner() {
       case 2:
         return countries.length > 0
       case 3:
-        return fundingTypes.length > 0
+        return anyFundingType || fundingTypes.length > 0
       case 4:
         return true // plan always has a default
       case 5:
@@ -501,10 +497,24 @@ function OnboardingPageInner() {
                 Round Types
               </h3>
               <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleFundingType(ANY_FUNDING_TYPE)}
+                  aria-pressed={anyFundingType}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium border transition-all ${
+                    anyFundingType
+                      ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
+                      : 'bg-slate-800 text-slate-400 border-slate-700 hover:border-slate-600'
+                  }`}
+                >
+                  Any
+                </button>
                 {FUNDING_TYPES.map((type) => (
                   <button
                     key={type}
+                    type="button"
                     onClick={() => toggleFundingType(type)}
+                    aria-pressed={fundingTypes.includes(type)}
                     className={`px-4 py-2 rounded-lg text-sm font-medium border transition-all ${
                       fundingTypes.includes(type)
                         ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
@@ -515,6 +525,9 @@ function OnboardingPageInner() {
                   </button>
                 ))}
               </div>
+              <p className="text-xs text-slate-500 mt-2">
+                Any covers every round type, including growth, debt, grants and unclassified rounds.
+              </p>
             </div>
           </div>
         )}

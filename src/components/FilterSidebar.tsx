@@ -1,6 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { formatFundingType } from '@/lib/utils'
+import {
+  FUNDING_TYPES,
+  ANY_FUNDING_TYPE,
+  isAnyFundingType,
+  toggleFundingTypeSelection,
+} from '@/lib/funding-types'
 
 export interface FilterState {
   dateRange: 'today' | 'week' | 'month' | 'quarter' | 'all'
@@ -10,15 +17,6 @@ export interface FilterState {
   industries: string[]
   countries: string[]
 }
-
-const FUNDING_TYPES = [
-  'pre-seed',
-  'seed',
-  'series-a',
-  'series-b',
-  'series-c',
-  'series-d',
-]
 
 const INDUSTRIES = [
   'AI/ML',
@@ -54,10 +52,6 @@ const DATE_OPTIONS = [
   { value: 'quarter', label: 'Last 90 days' },
   { value: 'all', label: 'All Time' },
 ] as const
-
-function formatFundingType(type: string): string {
-  return type.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-}
 
 // Parse human-friendly amount input into a number.
 //
@@ -117,12 +111,17 @@ export default function FilterSidebar({ onFilterChange }: FilterSidebarProps) {
     onFilterChange(updated)
   }
 
-  function toggleArrayItem(key: 'fundingTypes' | 'industries' | 'countries', item: string) {
+  function toggleArrayItem(key: 'industries' | 'countries', item: string) {
     const current = filters[key]
     const updated = current.includes(item)
       ? current.filter((i) => i !== item)
       : [...current, item]
     updateFilters({ [key]: updated })
+  }
+
+  // Round types have an explicit "Any" (= empty selection = no filter).
+  function toggleFundingType(type: string) {
+    updateFilters({ fundingTypes: toggleFundingTypeSelection(filters.fundingTypes, type) })
   }
 
   // Auto-apply min as user types (debounced 350ms). Empty input → 0.
@@ -289,6 +288,17 @@ export default function FilterSidebar({ onFilterChange }: FilterSidebarProps) {
           Funding Type
         </h3>
         <div className="space-y-1.5">
+          <label className="flex items-center gap-2 cursor-pointer group/check">
+            <input
+              type="checkbox"
+              checked={isAnyFundingType(filters.fundingTypes)}
+              onChange={() => toggleFundingType(ANY_FUNDING_TYPE)}
+              className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
+            />
+            <span className="text-sm text-slate-300 group-hover/check:text-white transition-colors">
+              Any
+            </span>
+          </label>
           {FUNDING_TYPES.map((type) => (
             <label
               key={type}
@@ -297,7 +307,7 @@ export default function FilterSidebar({ onFilterChange }: FilterSidebarProps) {
               <input
                 type="checkbox"
                 checked={filters.fundingTypes.includes(type)}
-                onChange={() => toggleArrayItem('fundingTypes', type)}
+                onChange={() => toggleFundingType(type)}
                 className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
               />
               <span className="text-sm text-slate-300 group-hover/check:text-white transition-colors">
