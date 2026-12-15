@@ -4,16 +4,14 @@ import { useState, useEffect, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Profile, UserPreferences } from '@/lib/types'
 import { canUseProFeatures } from '@/lib/access'
+import { formatFundingType } from '@/lib/utils'
+import {
+  FUNDING_TYPES,
+  ANY_FUNDING_TYPE,
+  isAnyFundingType,
+  toggleFundingTypeSelection,
+} from '@/lib/funding-types'
 import ApiKeysSection from '@/components/ApiKeysSection'
-
-const FUNDING_TYPES = [
-  'pre-seed',
-  'seed',
-  'series-a',
-  'series-b',
-  'series-c',
-  'series-d',
-]
 
 const INDUSTRIES = [
   'AI/ML',
@@ -39,10 +37,6 @@ const COUNTRIES = [
   { value: 'AU', label: 'Australia' },
   { value: 'SG', label: 'Singapore' },
 ]
-
-function formatFundingType(type: string): string {
-  return type.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-}
 
 function formatAmountLabel(value: number): string {
   if (value >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(1)}B`
@@ -143,7 +137,7 @@ export default function SettingsForm({
   }, [])
 
   function toggleArrayItem(
-    key: 'funding_types' | 'countries' | 'industries',
+    key: 'countries' | 'industries',
     item: string,
   ) {
     const current = prefs[key]
@@ -151,6 +145,16 @@ export default function SettingsForm({
       ? current.filter((i) => i !== item)
       : [...current, item]
     setPrefs({ ...prefs, [key]: updated })
+  }
+
+  // Round types get their own toggle because "Any" is a real option: it
+  // clears the array, and an empty array is what the DB matcher treats as
+  // "every type" (match_funding_to_users: funding_types = '{}').
+  function toggleFundingType(type: string) {
+    setPrefs({
+      ...prefs,
+      funding_types: toggleFundingTypeSelection(prefs.funding_types, type),
+    })
   }
 
   // ----- Telegram: connect flow -----
@@ -564,11 +568,24 @@ export default function SettingsForm({
               Funding Types
             </h3>
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => toggleFundingType(ANY_FUNDING_TYPE)}
+                aria-pressed={isAnyFundingType(prefs.funding_types)}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
+                  isAnyFundingType(prefs.funding_types)
+                    ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
+                    : 'bg-slate-800 text-slate-400 border-slate-700 hover:border-slate-600'
+                }`}
+              >
+                Any
+              </button>
               {FUNDING_TYPES.map((type) => (
                 <button
                   key={type}
                   type="button"
-                  onClick={() => toggleArrayItem('funding_types', type)}
+                  onClick={() => toggleFundingType(type)}
+                  aria-pressed={prefs.funding_types.includes(type)}
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                     prefs.funding_types.includes(type)
                       ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
@@ -579,6 +596,11 @@ export default function SettingsForm({
                 </button>
               ))}
             </div>
+            <p className="text-xs text-slate-500 mt-2">
+              {isAnyFundingType(prefs.funding_types)
+                ? 'Alerting on every round type, including growth, debt, grants and unclassified rounds.'
+                : 'Pick Any to get every round type, including debt, grants and unclassified rounds.'}
+            </p>
           </div>
 
           {/* Industries */}
